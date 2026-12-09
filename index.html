@@ -183,7 +183,14 @@ const TEAM = {
   B: { main: '#2f6fc4', dark: '#1b4380', light: '#79aef0', glow: '#a8ecff', name: 'Mavi' },
 };
 const CH = { cap: { label: 'Şapkalı' }, hair: { label: 'Dağınık saç' } };
-const EMOJI = ['😀', '😂', '😡', '😭', '👍', '🍅', '💀', '👑'];
+const DIFF = { // bot zorlukları
+  k: { n: 'Kolay', inc: 0.4, th: [3.0, 2.0], bomb: 0.1, acc: 0.2, def: 0.2, sp: 0.5, ug: 0.2, smart: 0.2 },
+  o: { n: 'Orta', inc: 0.78, th: [1.1, 0.9], bomb: 0.75, acc: 0.9, def: 1.3, sp: 0.9, ug: 1.6, smart: 0.9 },
+  z: { n: 'Zor', inc: 0.95, th: [1.0, 0.8], bomb: 0.85, acc: 0.95, def: 1.4, sp: 0.95, ug: 1.8, smart: 0.95 },
+};
+let kid = false, diff = 'k';
+try { kid = localStorage.getItem('domates-savasi-v3-cocuk') === '1'; diff = DIFF[localStorage.getItem('domates-savasi-v3-zorluk')] ? localStorage.getItem('domates-savasi-v3-zorluk') : 'k'; } catch (e) {}
+const EMOJI = kid ? ['😀', '😂', '😮', '👍', '🍅', '👑', '🎉', '❤️'] : ['😀', '😂', '😡', '😭', '👍', '🍅', '💀', '👑'];
 const other = s => (s === 'A' ? 'B' : 'A');
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -191,7 +198,7 @@ const MATCH_T = 360, ESC_T = 90, incomeOf = (l, t) => Math.round((5 + Math.min(6
 const mult = l => 1 + 0.4 * (l - 1);
 const MAXHP = l => ({ keep: 650 * mult(l), wall: 300 * mult(l), tw: 180 * mult(l) });
 const $ = id => document.getElementById(id);
-const LS = 'domates-savasi-v3', VER = 13; // VER: iki telefon farklı sürümdeyse eski olan kendini yeniler
+const LS = 'domates-savasi-v3', VER = 14; // VER: iki telefon farklı sürümdeyse eski olan kendini yeniler
 let verNote = '';
 
 /* ---------- Durum ---------- */
@@ -206,7 +213,7 @@ let FID = 1;
 const nameOf = side => { const p = G.players[side]; return (p && p.name) || (S && S.bot === side ? 'Bot' : TEAM[side].name); };
 const chOf = side => { const p = G.players[side]; return p && CH[p.ch] ? p.ch : side === 'A' ? 'cap' : 'hair'; };
 const norm = d => (d ? { uid: String(d.uid || ''), name: String(d.name || '').slice(0, 12), ch: CH[d.ch] ? d.ch : '', wins: +d.wins || 0, xp: +d.xp || 0, emb: +d.emb || 0, crn: +d.crn || 0, ver: +d.ver || 0, v: +d.v || 0 } : null);
-const embOf = side => { const p = G.players[side]; return p && !(S && S.bot === side) ? p.emb || 0 : 0; };
+const embOf = side => { const p = G.players[side], e = p && !(S && S.bot === side) ? p.emb || 0 : 0; return kid && e === 3 ? 1 : e; };
 const crnOf = side => { const p = G.players[side]; return p && !(S && S.bot === side) ? p.crn || 0 : 0; };
 const rankOf = p => RANKS[Math.min(RANKS.length - 1, lvlOf(p) - 1)];
 const lvlOf = p => 1 + Math.floor(Math.sqrt(((p && p.xp) || 0) / 60));
@@ -235,7 +242,7 @@ function applyCmd(side, c) {
   if (!S || !c) return;
   const p = S.P[side];
   if (c.c === 'ready') { if (S.ph === 'lobby' && !S.bot) { S.rdy[side] = true; if (S.rdy.A && S.rdy.B) { S.ph = 'count'; S.cd = 3; } } return; }
-  if (c.c === 'bot') { if (S.ph === 'lobby') { S.bot = other(side); S.rdy.A = S.rdy.B = true; S.ph = 'count'; S.cd = 3; } return; }
+  if (c.c === 'bot') { if (S.ph === 'lobby') { S.diff = DIFF[c.d] ? c.d : 'o'; S.bot = other(side); S.rdy.A = S.rdy.B = true; S.ph = 'count'; S.cd = 3; } return; }
   if (c.c === 'again') { if (S.ph === 'over') { const keepBot = localBot; S = newSim(); if (keepBot) { /* yerel bot maçı biter */ } } return; }
   if (S.ph !== 'play') return;
   if (c.c === 'spawn') {
@@ -287,7 +294,7 @@ function stepSim(dt) {
   if (S.ph === 'count') { S.cd -= dt; if (S.cd <= 0) { S.ph = 'play'; S.t = 0; } return; }
   if (S.ph !== 'play') return;
   S.t += dt;
-  for (const s of ['A', 'B']) S.P[s].gold += incomeOf(S.P[s].lvl, S.t) * (S.bot === s ? 0.75 : 1) * dt;
+  for (const s of ['A', 'B']) S.P[s].gold += incomeOf(S.P[s].lvl, S.t) * (S.bot === s ? (DIFF[S.diff] || DIFF.o).inc : 1) * dt;
   if (!S.esc && S.t > ESC_T) { S.esc = 1; fx('esc'); }
   if (S.t >= MATCH_T) { // süre doldu: kalesi daha sağlam olan kazanır
     const score = s => { const p = S.P[s], m = MAXHP(p.lvl); return p.keep / m.keep + 0.3 * (p.wall / m.wall + (p.tw[0] + p.tw[1]) / (2 * m.tw)) / 2; };
@@ -370,27 +377,28 @@ function stepSim(dt) {
 }
 function botThink(dt) {
   const b = S.bot; if (!b || S.ph !== 'play') return;
-  S.bt -= dt; if (S.bt > 0) return; S.bt = 1.5 + Math.random() * 1.3;
+  const D = DIFF[S.diff] || DIFF.o;
+  S.bt -= dt; if (S.bt > 0) return; S.bt = D.th[0] + Math.random() * D.th[1];
   const p = S.P[b], e = other(b), mh = MAXHP(p.lvl);
-  if (S.t >= p.cb && Math.random() < 0.5) {
+  if (S.t >= p.cb && Math.random() < D.bomb) {
     const foes = S.U.filter(u => u.o === e).sort((x, y) => Math.abs(x.y - KEEP_Y[b]) - Math.abs(y.y - KEEP_Y[b]));
-    if (foes.length && Math.random() < 0.7) applyCmd(b, { c: 'bomb', x: LX[foes[0].l], y: foes[0].y });
+    if (foes.length && Math.random() < D.acc) applyCmd(b, { c: 'bomb', x: LX[foes[0].l], y: foes[0].y });
     else { const [x, y] = structPos(e, ['keep', 'wall', 0, 1][(Math.random() * 4) | 0], (Math.random() * 3) | 0); applyCmd(b, { c: 'bomb', x, y }); }
   }
   if (p.keep < mh.keep * 0.5 && p.gold >= 60 && S.t >= p.cs) return applyCmd(b, { c: 'shield' });
-  if ((p.wall < mh.wall * 0.5 || p.tw[0] <= 0 || p.tw[1] <= 0 || p.keep < mh.keep * 0.6) && p.gold >= 40 && S.t >= p.cr && Math.random() < 0.5) return applyCmd(b, { c: 'repair' });
+  if ((p.wall < mh.wall * 0.5 || p.tw[0] <= 0 || p.tw[1] <= 0 || p.keep < mh.keep * 0.6) && p.gold >= 40 && S.t >= p.cr && Math.random() < 0.5 * D.def) return applyCmd(b, { c: 'repair' });
   if (p.lvl < 3 && p.gold >= UPC[p.lvl] + 30 && Math.random() < 0.3) return applyCmd(b, { c: 'up' });
-  { const i = (Math.random() * 4) | 0; if (p.ug[i] < 3 && p.gold >= UGC[p.ug[i]] + 40 && Math.random() < 0.12) return applyCmd(b, { c: 'ug', i }); }
+  { const i = (Math.random() * 4) | 0; if (p.ug[i] < 3 && p.gold >= UGC[p.ug[i]] + 40 && Math.random() < 0.12 * D.ug) return applyCmd(b, { c: 'ug', i }); }
   const mineU = S.U.filter(u => u.o === b).length, foeL = [0, 1, 2].map(l => S.U.filter(u => u.o === e && u.l === l).length);
   if (S.t >= p.cw && mineU >= 3) applyCmd(b, { c: 'cry' });
-  if (p.cat <= 0 && p.gold >= 90 && Math.random() < 0.2) return applyCmd(b, { c: 'cat' });
-  if (p.tre <= 0 && p.lvl >= 2 && p.gold >= 120 && Math.random() < 0.2) return applyCmd(b, { c: 'tre' });
-  if (p.gold >= 50 && Math.random() < 0.15) { const l = foeL.indexOf(Math.max(...foeL)); if (p.ar[l] <= 0) return applyCmd(b, { c: 'arch', l }); }
-  if (p.gold >= 35 && Math.max(...foeL) >= 2 && Math.random() < 0.25) { const l = foeL.indexOf(Math.max(...foeL)); if (p.tr[l] === 0) return applyCmd(b, { c: 'trap', l }); }
+  if (p.cat <= 0 && p.gold >= 90 && Math.random() < 0.2 * D.def) return applyCmd(b, { c: 'cat' });
+  if (p.tre <= 0 && p.lvl >= 2 && p.gold >= 120 && Math.random() < 0.2 * D.def) return applyCmd(b, { c: 'tre' });
+  if (p.gold >= 50 && Math.random() < 0.15 * D.def) { const l = foeL.indexOf(Math.max(...foeL)); if (p.ar[l] <= 0) return applyCmd(b, { c: 'arch', l }); }
+  if (p.gold >= 35 && Math.max(...foeL) >= 2 && Math.random() < 0.25 * D.def) { const l = foeL.indexOf(Math.max(...foeL)); if (p.tr[l] === 0) return applyCmd(b, { c: 'trap', l }); }
   const opts = ORDER.filter(k => UNITS[k].lvl <= p.lvl && UNITS[k].cost <= p.gold);
-  if (opts.length && Math.random() < 0.75) {
+  if (opts.length && Math.random() < D.sp) {
     const cnt = [0, 1, 2].map(l => S.U.filter(u => u.o === e && u.l === l).length - S.U.filter(u => u.o === b && u.l === l).length);
-    let l = cnt.indexOf(Math.max(...cnt)); if (Math.max(...cnt) <= 0 || Math.random() < 0.3) l = (Math.random() * 3) | 0;
+    let l = cnt.indexOf(Math.max(...cnt)); if (Math.max(...cnt) <= 0 || Math.random() > D.smart) l = (Math.random() * 3) | 0;
     applyCmd(b, { c: 'spawn', k: opts[(Math.random() * opts.length) | 0], l });
   }
   if (Math.random() < 0.02) chatShow(b, EMOJI[(Math.random() * EMOJI.length) | 0]);
@@ -400,7 +408,7 @@ function snap() {
   const now = performance.now(), r1 = v => Math.round(v * 10) / 10;
   S.fx = S.fx.filter(f => now - f.at < 1500);
   const side = s => { const p = S.P[s]; return { g: Math.floor(p.gold), l: p.lvl, k: Math.ceil(p.keep), w: Math.ceil(p.wall), t: p.tw.map(Math.ceil), sh: r1(Math.max(0, p.sh - S.t)), cb: r1(Math.max(0, p.cb - S.t)), cs: r1(Math.max(0, p.cs - S.t)), cr: r1(Math.max(0, p.cr - S.t)), d: Math.round(p.dmg), ug: p.ug.slice(), c: p.cat > 0 ? 1 : 0, tb: p.tre > 0 ? 1 : 0, ar: p.ar.map(v => (v > 0 ? 1 : 0)), tr: p.tr.slice(), wc: r1(Math.max(0, p.wc - S.t)), cw: r1(Math.max(0, p.cw - S.t)) }; };
-  return { q: ++seq, ver: VER, h: myUid, ph: S.ph, t: Math.floor(S.t), tu: S.timeUp ? 1 : 0, cd: r1(S.cd), win: S.win, bot: S.bot, r: [S.rdy.A, S.rdy.B], P: { A: side('A'), B: side('B') },
+  return { q: ++seq, ver: VER, h: myUid, df: S.diff || 'o', ph: S.ph, t: Math.floor(S.t), tu: S.timeUp ? 1 : 0, cd: r1(S.cd), win: S.win, bot: S.bot, r: [S.rdy.A, S.rdy.B], P: { A: side('A'), B: side('B') },
     U: S.U.map(u => [u.id, u.o, u.k, u.l, r1(u.y), Math.ceil(u.hp)]), Bm: S.Bm.map(b => [b.o, r1(b.x), r1(b.y), r1(b.at - S.t), b.r || 0]), fx: S.fx.map(f => f.a) };
 }
 
@@ -1093,6 +1101,7 @@ function sfx(n) {
 /* ---------- Komutlar, sohbet ---------- */
 function send(c) { if (S) applyCmd(me, c); else if (net && canPlay) net.cmd(c); }
 function chatShow(side, text) {
+  if (kid && !EMOJI.includes(text)) return;
   text = String(text || '').slice(0, 60); if (!text) return;
   const emoji = EMOJI.includes(text);
   bub[side] = { text, emoji, until: performance.now() + 3500 };
@@ -1100,7 +1109,7 @@ function chatShow(side, text) {
   while ($('log').children.length > 3) $('log').firstChild.remove();
   setTimeout(() => d.remove(), 7000);
 }
-function chatSend(text) { if (!canPlay) return; chatShow(me, text); if (net && online) net.chat(text); }
+function chatSend(text) { if (!canPlay || (kid && !EMOJI.includes(text))) return; chatShow(me, text); if (net && online) net.chat(text); }
 
 /* ---------- Ağ: oda, profil, komut ve durum aktarımı ---------- */
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
@@ -1283,7 +1292,7 @@ for (const A of ACTS) {
 function hud() {
   const en = other(me), ep = G.players[en], chip = $('enemyChip'); chip.textContent = '';
   const sw = document.createElement('span'); sw.className = 'swatch'; sw.style.background = TEAM[en].main;
-  const nb = document.createElement('b'); nb.textContent = V && V.bot === en ? 'Bot' : ep ? nameOf(en) : 'Rakip yok';
+  const nb = document.createElement('b'); nb.textContent = V && V.bot === en ? 'Bot · ' + (DIFF[V.df] || DIFF.o).n : ep ? nameOf(en) : 'Rakip yok';
   chip.append(sw, nb);
   if (ep && !(V && V.bot === en)) { const l = document.createElement('span'); l.textContent = rankOf(ep); chip.append(l); if (onl[ep.uid]) { const d = document.createElement('span'); d.className = 'live'; chip.append(d); } }
   if (V && V.ph !== 'lobby') { const h = document.createElement('div'); h.className = 'hp'; const i = document.createElement('i'); i.style.width = (V.P[en].k / MAXHP(V.P[en].l).keep * 100).toFixed(0) + '%'; h.append(i); chip.append(h); }
@@ -1366,25 +1375,36 @@ function startCard() {
   let line;
   if (!ready) line = '<span id="bootNote">' + esc(bootStage) + '</span>';
   else if (online) line = canPlay ? 'Çevrimiçi oda: <b>' + TEAM[me].name + '</b> takımdasın.' : esc(note);
+  else if (kid) line = '<b>Çocuk modu açık.</b> Sadece bota karşı oynanır, yazılı sohbet kapalıdır.';
   else line = (note ? esc(note) + ' ' : '') + 'Çevrimdışı: bota karşı oynayabilirsin.';
   showModal('start',
     '<h1>Domates Savaşı</h1><p>Kaleni koru, karşı kaleyi yık.</p>' +
     (ready && canPlay ? '<label class="field" for="nameIn">Kralın adı<input id="nameIn" type="text" maxlength="12" autocomplete="off" placeholder="' + TEAM[me].name + ' kral" value="' + esc((p && p.name) || '') + '"></label>' +
       '<div class="field">Kralını seç</div><div class="pick">' + Object.keys(CH).map(k => '<button type="button" class="pc' + (k === cur ? ' sel' : '') + '" data-ch="' + k + '"><img src="karakter/' + k + '_front.png" alt="" width="84" height="100">' + CH[k].label + '</button>').join('') + '</div>' +
       '<div class="field">Rütben: ' + rankOf(p) + ' (seviye ' + lvlOf(p) + ') · ' + (p.wins || 0) + ' galibiyet<div class="xp"><i style="width:' + xpPct(p) + '%"></i></div></div>' +
-      '<div class="field">Sancak amblemi</div><div class="opts" data-grp="emb">' + EMB.map((o, i) => '<button type="button" class="op' + (i === (p.emb || 0) ? ' sel' : '') + '" data-v="' + i + '"' + (lvlOf(p) < o.lv ? ' disabled' : '') + '>' + o.n + (lvlOf(p) < o.lv ? ' · Sv ' + o.lv : '') + '</button>').join('') + '</div>' +
+      '<div class="field">Sancak amblemi</div><div class="opts" data-grp="emb">' + EMB.map((o, i) => kid && i === 3 ? '' : '<button type="button" class="op' + (i === (p.emb || 0) ? ' sel' : '') + '" data-v="' + i + '"' + (lvlOf(p) < o.lv ? ' disabled' : '') + '>' + o.n + (lvlOf(p) < o.lv ? ' · Sv ' + o.lv : '') + '</button>').join('') + '</div>' +
       '<div class="field">Taç</div><div class="opts" data-grp="crn">' + CRN.map((o, i) => '<button type="button" class="op' + (i === (p.crn || 0) ? ' sel' : '') + '" data-v="' + i + '"' + (lvlOf(p) < o.lv ? ' disabled' : '') + '>' + o.n + (lvlOf(p) < o.lv ? ' · Sv ' + o.lv : '') + '</button>').join('') + '</div>' : '') +
     '<p class="note' + (noteBad ? ' bad' : '') + '">' + line + '</p>' +
     '<p id="errLine" class="note bad"' + (lastErr ? '' : ' hidden') + '>' + (lastErr ? 'Hata: ' + esc(lastErr) : '') + '</p>' +
     '<div class="row"><button class="btn primary" type="button" data-act="start"' + (ready ? '' : ' disabled') + '>' + (ready ? 'Devam' : 'Bağlanıyor…') + '</button>' +
-    (ready ? '' : '<button class="btn" type="button" data-act="solo">Beklemeden bota karşı oyna</button>') + '</div>');
+    (ready ? '' : '<button class="btn" type="button" data-act="solo">Beklemeden bota karşı oyna</button>') + '</div>' +
+    (!kid ? '<div class="row"><button class="btn" type="button" data-act="kidOn">Çocuk modunu aç</button></div>' : ''));
 }
+const diffHtml = () => '<div class="field">Bot zorluğu</div><div class="opts" data-grp="diff">' + Object.keys(DIFF).map(k => '<button type="button" class="op' + (k === diff ? ' sel' : '') + '" data-v="' + k + '">' + DIFF[k].n + '</button>').join('') + '</div>';
 function lobbyCard() {
+  if (kid) {
+    showModal('lobby', '<h2>Hazır mısın?</h2>' +
+      '<ul><li>Aşağıdan bir yola dokun, sonra asker kartına bas: askerlerin yürür!</li><li>Karşı tarafa dokun: kralın domates fırlatır.</li><li>Karşı kaleyi yıkan kazanır.</li><li>Bir karta basılı tutarsan ne işe yaradığını görürsün.</li></ul>' +
+      diffHtml() + '<div class="row"><button class="btn primary" type="button" data-act="bot">Başla</button></div>' +
+      '<div class="row"><button class="btn" type="button" data-act="profile">İsim ve kral</button><button class="btn" type="button" data-act="kidOff">Çocuk modundan çık</button></div>');
+    return;
+  }
   showModal('lobby',
     '<h2>Savaş hazırlığı</h2>' +
-    '<ul><li>Oyun bütün haritayı görecek şekilde açılır. Sağ üstteki + ve − ile ya da iki parmakla yakınlaştır; yakınken parmağınla kaydır.</li><li>Avluna dokunup şerit seç, alttan birlik gönder. Karta basılı tutunca bilgisi çıkar.</li><li>Karşı tarafa dokununca kralın domates bombası atar.</li><li>Alt satırdaki sarı düğme sekme değiştirir: Komuta, İnşa, Geliştir. Onar, kalkan aç, kaleyi yükselt. "İnşa" sekmesinden okçu kulesi, tuzak, mancınık, tribüşe kur.</li><li>Nara: 6 saniye bütün ordun hızlanır.</li><li>Ana kalesi yıkılan kaybeder. Süre 6 dakika; dolarsa kalesi daha sağlam olan kazanır.</li></ul>' +
+    '<ul><li>Oyun bütün haritayı görecek şekilde açılır. Sağ üstteki + ve − ile ya da iki parmakla yakınlaştır; yakınken parmağınla kaydır.</li><li>Avluna dokunup şerit seç, alttan birlik gönder. Karta basılı tutunca bilgisi çıkar.</li><li>Karşı tarafa dokununca kralın domates bombası atar.</li><li>Alt satırdaki sarı düğme sekme değiştirir: Komuta, İnşa, Geliştir.</li><li>Ana kalesi yıkılan kaybeder. Süre 6 dakika; dolarsa kalesi daha sağlam olan kazanır.</li></ul>' +
     '<p class="note" id="lobSt"></p>' + shareHtml() +
-    '<div class="row"><button class="btn primary" type="button" data-act="ready" id="lobReady">Hazırım</button><button class="btn" type="button" data-act="bot">Bota karşı oyna</button></div>');
+    '<div class="row"><button class="btn primary" type="button" data-act="ready" id="lobReady">Hazırım</button></div>' +
+    diffHtml() + '<div class="row"><button class="btn" type="button" data-act="bot">Bota karşı oyna</button></div>');
   lobbyRefresh();
 }
 function lobbyRefresh() {
@@ -1409,6 +1429,14 @@ function resultCard() {
     if (net && online) net.saveProfile(); else storeProfile();
   }
   sfx(won ? 'win' : 'lose');
+  if (kid) {
+    showModal('result', '<h1>' + (won ? 'Harika, kazandın! 🎉' : 'Az kaldı! 💪') + '</h1>' +
+      '<p>' + (won ? 'Karşı kaleyi yıktın. Kralın seninle gurur duyuyor!' : 'Bu sefer bot kazandı. Bir daha dene, bence başaracaksın!') + '</p>' +
+      (p ? '<p class="note">Kazandığın maç: <b>' + p.wins + '</b> · Rütben: <b>' + rankOf(p) + '</b></p><div class="xp"><i style="width:' + xpPct(p) + '%"></i></div>' : '') +
+      (!won && diff !== 'k' ? '<p class="note">İpucu: Zorluğu "Kolay" yapmayı dene.</p>' : '') +
+      '<div class="row"><button class="btn primary" type="button" data-act="again">Tekrar oyna</button></div>');
+    return;
+  }
   showModal('result', '<h1>' + (!canPlay ? 'Maç bitti' : won ? 'Zafer!' : 'Yenilgi') + '</h1>' +
     '<p>' + (V.tu ? 'Süre doldu. ' + esc(nameOf(V.win)) + ' kalesini daha sağlam tuttu.' : esc(nameOf(V.win)) + ' karşı kaleyi yıktı.') + '</p>' +
     (canPlay && p ? '<p class="note">Verdiğin hasar: <b>' + mine.d + '</b> · Galibiyet: <b>' + p.wins + '</b> · Rütbe: <b>' + rankOf(p) + ' (Sv ' + lvlOf(p) + ')</b></p><div class="xp"><i style="width:' + xpPct(p) + '%"></i></div>' : '') +
@@ -1423,9 +1451,10 @@ function phaseChange(from, to) {
 }
 function menuCard() {
   showModal('menu', '<h2>Menü</h2>' +
-    '<p>' + (online ? 'Oda ' + esc(room) + ' · ' + (canPlay ? TEAM[me].name + ' takım' : 'izleyici') + ' · sunucu ' + net.connected() + '/' + net.total() : 'Çevrimdışı') + ' · sürüm ' + VER + '</p>' + shareHtml() +
+    '<p>' + (kid ? 'Çocuk modu' : online ? 'Oda ' + esc(room) + ' · ' + (canPlay ? TEAM[me].name + ' takım' : 'izleyici') + ' · sunucu ' + net.connected() + '/' + net.total() : 'Çevrimdışı') + ' · sürüm ' + VER + '</p>' + shareHtml() +
     '<div class="row"><button class="btn" type="button" data-act="profile">İsim ve kral</button><button class="btn" type="button" data-act="mute">Ses: ' + (muted ? 'kapalı' : 'açık') + '</button></div>' +
     (S && V && V.ph === 'play' ? '<div class="row"><button class="btn" type="button" data-act="quit">Maçı bitir</button></div>' : '') +
+    '<div class="row"><button class="btn" type="button" data-act="' + (kid ? 'kidOff' : 'kidOn') + '">' + (kid ? 'Çocuk modundan çık' : 'Çocuk modunu aç') + '</button></div>' +
     '<div class="row"><button class="btn primary" type="button" data-act="close">Kapat</button></div>');
 }
 function afterStart() {
@@ -1433,7 +1462,9 @@ function afterStart() {
   if (V && (V.ph === 'play' || V.ph === 'count')) hideModal(); else if (V && V.ph === 'over') resultCard(); else lobbyCard();
   hud();
 }
-function startLocalBot() { localBot = true; S = newSim(); RU.clear(); lastFx = 0; prevPh = 'lobby'; applyCmd(me, { c: 'bot' }); }
+function startLocalBot() { localBot = true; S = newSim(); RU.clear(); lastFx = 0; prevPh = 'lobby'; applyCmd(me, { c: 'bot', d: diff }); }
+function pickDiff() { const o = modalEl.querySelector('[data-grp=diff] .op.sel'); if (o && DIFF[o.dataset.v]) { diff = o.dataset.v; try { localStorage.setItem(LS + '-zorluk', diff); } catch (e) {} } }
+let gateAns = 0;
 modalEl.addEventListener('click', e => {
   const pc = e.target.closest('.pc');
   if (pc) { for (const o of modalEl.querySelectorAll('.pc')) o.classList.toggle('sel', o === pc); return; }
@@ -1448,7 +1479,13 @@ modalEl.addEventListener('click', e => {
     afterStart();
   }
   else if (a === 'ready') { send({ c: 'ready' }); lobbyRefresh(); }
-  else if (a === 'bot') { if (S && !localBot) applyCmd(me, { c: 'bot' }); else startLocalBot(); }
+  else if (a === 'bot') { pickDiff(); if (S && !localBot) applyCmd(me, { c: 'bot', d: diff }); else startLocalBot(); }
+  else if (a === 'kidOn') { try { localStorage.setItem(LS + '-cocuk', '1'); } catch (err) {} location.reload(); }
+  else if (a === 'kidOff') { // ebeveyn kapısı: basit bir toplama sorusu
+    const x = 6 + ((Math.random() * 7) | 0), y = 5 + ((Math.random() * 7) | 0); gateAns = x + y;
+    showModal('gate', '<h2>Çocuk modundan çıkış</h2><p>Bu adım büyükler içindir. Devam etmek için soruyu cevapla:</p><label class="field" for="gateIn">' + x + ' + ' + y + ' kaç eder?<input id="gateIn" type="text" inputmode="numeric" maxlength="3" autocomplete="off"></label><p class="note bad" id="gateErr" hidden>Cevap yanlış.</p><div class="row"><button class="btn primary" type="button" data-act="gateGo">Çık</button><button class="btn" type="button" data-act="close">Vazgeç</button></div>');
+  }
+  else if (a === 'gateGo') { if (+($('gateIn').value || '').trim() === gateAns) { try { localStorage.setItem(LS + '-cocuk', '0'); } catch (err) {} location.reload(); } else $('gateErr').hidden = false; }
   else if (a === 'again') {
     if (localBot) { localBot = false; S = null; V = null; RU.clear(); lastFx = 0; prevPh = 'lobby'; setRole(); if (S) adopt(snap()); lobbyCard(); }
     else { send({ c: 'again' }); if (!S) lobbyCard(); }
@@ -1468,6 +1505,7 @@ $('menuBtn').addEventListener('click', menuCard);
 $('zIn').addEventListener('click', () => setZoom(sc * 1.4, viewTop + viewH / 2));
 $('zOut').addEventListener('click', () => setZoom(sc / 1.4, viewTop + viewH / 2));
 for (const em of EMOJI) { const b = document.createElement('button'); b.type = 'button'; b.textContent = em; b.addEventListener('click', () => { chatSend(em); $('chat').hidden = true; }); $('emo').append(b); }
+if (kid) { $('chatForm').hidden = true; $('chatBtn').textContent = 'Emoji'; }
 $('chatBtn').addEventListener('click', () => { if (!started) return; $('chat').hidden = !$('chat').hidden; });
 $('chatClose').addEventListener('click', () => { $('chat').hidden = true; });
 $('chatForm').addEventListener('submit', e => { e.preventDefault(); const v = $('chatIn').value.trim(); if (v) { chatSend(v); $('chatIn').value = ''; } $('chat').hidden = true; $('chatIn').blur(); });
@@ -1488,7 +1526,8 @@ function finishBoot() {
 async function boot() {
   try { myUid = localStorage.getItem(LS + '-uid') || ''; if (!myUid) { myUid = 'u' + rid(); localStorage.setItem(LS + '-uid', myUid); } } catch (e) { myUid = 'u' + rid(); }
   try {
-    if (window.mqtt) {
+    if (kid) goOffline('');
+    else if (window.mqtt) {
       const m = /^#([a-z0-9]{4,16})$/.exec(location.hash);
       room = m ? m[1] : '';
       if (!room) { room = Math.random().toString(36).slice(2, 8).padEnd(6, 'x'); try { history.replaceState(null, '', '#' + room); } catch (e) { location.hash = room; } }

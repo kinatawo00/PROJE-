@@ -21,6 +21,12 @@ Telefondan oynanan, izometrik görünümlü, iki kişilik çevrimiçi kale kuşa
 - Maçlar puan kazandırır; seviye atladıkça rütbe yükselir, yeni sancak amblemleri ve taçlar açılır.
 - Sohbet düğmesinden yazı ve emoji gönderilir. Rakip yokken bota karşı oynanabilir.
 
+## Bota karşı ve çocuk modu
+
+- Bota karşı oynarken zorluk seçilir: **Kolay**, **Orta**, **Zor**. Bot zorluğa göre daha az/çok altın kazanır, daha yavaş/hızlı karar verir, daha az/çok isabetli atar ve savunma kurar.
+- **Çocuk modu** (açılış ekranında ya da Menü'de): yalnızca bota karşı oynanır, çevrimiçi bağlantı kurulmaz, yazılı sohbet kapalıdır (sadece uyumlu emojiler), metinler yumuşaktır ve kurukafa amblemi gizlenir.
+  Çocuk modundan çıkmak için basit bir toplama sorusu sorulur.
+
 ## Çevrimiçi
 
 - Siteyi açan ilk kişi oda açar; adresin sonundaki `#oda-kodu` ile link arkadaşa gönderilir. Hesap gerekmez.
